@@ -29,6 +29,12 @@ x-n8n-common: &n8n-common
     - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=false
     - N8N_RUNNERS_ENABLED=true
     - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+    # When exposing webhooks via a public tunnel (e.g., Cloudflare), set this to your HTTPS URL
+    # Example: https://n8n.yourdomain.com
+    - WEBHOOK_TUNNEL_URL=${PUBLIC_WEBHOOK_URL}
+    # Optional but recommended when serving behind a public hostname
+    - N8N_HOST=${N8N_HOST}
+    - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
 
     # Timezone (centralizzato via .env con fallback)
     - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-Europe/Rome}
@@ -126,3 +132,16 @@ services:
       - TZ=${TZ:-Europe/Rome}
     volumes:
       - qdrant_storage:/qdrant/storage
+
+  # Cloudflare Tunnel: exposes local n8n over a stable public HTTPS URL
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    networks: [n8nnet]
+    restart: unless-stopped
+    depends_on:
+      n8n:
+        condition: service_healthy
+    # Quick Tunnel for ephemeral public URL (good for testing)
+    # Note: URL changes on every restart; for stable URL use token-based setup above.
+    command: tunnel --no-autoupdate --url http://n8n:5678
